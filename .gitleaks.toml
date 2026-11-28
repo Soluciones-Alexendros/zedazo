@@ -1,0 +1,15 @@
+# Configuración de gitleaks para Zedazo.
+#
+# Mantiene las reglas por defecto y añade una allowlist mínima y explícita
+# para valores SINTÉTICOS usados en el test de redacción (no son secretos).
+# No ampliar esta lista sin justificar: cada entrada debe ser un fixture
+# de test verificable, nunca una credencial real.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fixtures sintéticos del test de redacción (tokens no reales)"
+paths = [
+  '''crates/zedazo-api/tests/redaction_test\.rs''',
+]
