@@ -58,7 +58,7 @@ Los hooks viven en [`.githooks/`](.githooks/) y se activan con `make hooks`. Doc
 
 ## Tokens de la GUI (ADR-0019)
 
-Fuente DTCG en [`apps/web/tokens/`](apps/web/tokens/). No editar `apps/web/src/design-system/generated/` ni `apps/web/src/lib/design-tokens.ts`.
+Fuente DTCG en [`apps/web/src/design-system/`](apps/web/src/design-system/). No editar `apps/web/src/design-system/generated/` ni `apps/web/src/lib/design-tokens.ts`.
 
 ```bash
 pnpm --dir apps/web tokens:build      # regenera CSS + tipos

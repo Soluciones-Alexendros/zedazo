@@ -90,6 +90,29 @@ jobs:
         uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3.2.0
         with:
           subject-path: dist/desktop/*.AppImage
+      # W4-T3: firma keyless (Sigstore/Fulcio vía OIDC de Actions).
+      - name: Instalar cosign (pin SHA-256)
+        run: |
+          set -euo pipefail
+          curl -sSfL -o cosign \
+            https://github.com/sigstore/cosign/releases/download/v2.4.1/cosign-linux-amd64
+          echo "8b24b946dd5809c6bd93de08033bcf6bc0ed7d336b7785787c080f574b89249b  cosign" \
+            | sha256sum -c -
+          chmod +x cosign
+          sudo mv cosign /usr/local/bin/cosign
+          cosign version
+      - name: Firmar AppImage (cosign keyless)
+        env:
+          COSIGN_EXPERIMENTAL: "1"
+        run: |
+          set -euo pipefail
+          APP="$(find dist/desktop -maxdepth 1 -name '*.AppImage' -type f | sort | head -1)"
+          test -n "$APP"
+          cosign sign-blob --yes \
+            --output-signature "${APP}.sig" \
+            --output-certificate "${APP}.pem" \
+            "$APP"
+          ls -la dist/desktop/*.sig dist/desktop/*.pem
       - name: Upload al release publicado
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -99,6 +122,8 @@ jobs:
           gh release view "$TAG" >/dev/null
           gh release upload "$TAG" \
             dist/desktop/*.AppImage \
+            dist/desktop/*.AppImage.sig \
+            dist/desktop/*.AppImage.pem \
             dist/desktop/SHA256SUMS \
             dist/desktop/build-info.txt \
             dist/desktop/sbom-*.json \
@@ -126,7 +151,8 @@ jobs:
           mkdir -p dist/desktop
           # SHA256SUMS incluye AppImage + build-info.txt (subidos juntos).
           gh release download "$TAG" -D dist/desktop \
-            -p '*.AppImage' -p 'SHA256SUMS' -p 'build-info.txt'
+            -p '*.AppImage' -p '*.AppImage.sig' -p '*.AppImage.pem' \
+            -p 'SHA256SUMS' -p 'build-info.txt'
           ls -la dist/desktop
       - name: sha256sum -c
         run: |
@@ -142,3 +168,22 @@ jobs:
           APP=$(find dist/desktop -maxdepth 1 -name '*.AppImage' -type f | sort | head -1)
           test -n "$APP"
           gh attestation verify "$APP" --repo Soluciones-Alexendros/zedazo
+      # W4-T3: verificación de la firma keyless.
+      - name: cosign verify-blob
+        run: |
+          set -euo pipefail
+          curl -sSfL -o cosign \
+            https://github.com/sigstore/cosign/releases/download/v2.4.1/cosign-linux-amd64
+          echo "8b24b946dd5809c6bd93de08033bcf6bc0ed7d336b7785787c080f574b89249b  cosign" \
+            | sha256sum -c -
+          chmod +x cosign
+          APP=$(find dist/desktop -maxdepth 1 -name '*.AppImage' -type f | sort | head -1)
+          test -n "$APP"
+          test -f "${APP}.sig"
+          test -f "${APP}.pem"
+          ./cosign verify-blob \
+            --signature "${APP}.sig" \
+            --certificate "${APP}.pem" \
+            --certificate-identity-regexp '^https://github.com/Soluciones-Alexendros/zedazo/' \
+            --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
+            "$APP"

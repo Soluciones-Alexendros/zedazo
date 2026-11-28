@@ -293,8 +293,8 @@ supersedes: "v0.3.1"
 - Fecha: 2026-09-11
 - Contexto: La GUI (ADR-0015/0016) ya usa custom properties `--zed-*` en OKLCH, escritas a mano. El [plan de design system](./docs/gui/design-system-plan.md) (epic [#59](https://github.com/Soluciones-Alexendros/zedazo/issues/59)) exige un origen DTCG, CSS/TS generados y contraste WCAG 2.2 AA en CI. Style Dictionary v4 + `@tokens-studio/sd-transforms` era la hipótesis; AGENTS §4 pide confirmación para deps nuevas.
 - Decisión:
-  1. **Fuente DTCG** en [`apps/web/tokens/`](./apps/web/tokens/) (primitivo → semántico; componente = stub en fase 1). Color de origen: objeto `{ colorSpace: "oklch", components: [L, C, H] }`. Sin hex/rgb/hsl en la fuente.
-  2. **Build propio en Node 22** ([`apps/web/scripts/design-tokens/`](./apps/web/scripts/design-tokens/)): passthrough OKLCH → `--zed-*` + `src/lib/design-tokens.ts`. **Sin** `style-dictionary` ni otras deps npm. Revisitar SD solo si aparece sync Figma/Tokens Studio o el volumen de transforms lo justifica.
+  1. **Fuente DTCG** en [`apps/web/src/design-system/`](./apps/web/src/design-system/) (primitivo → semántico; componente = stub en fase 1). Color de origen: objeto `{ colorSpace: "oklch", components: [L, C, H] }`. Sin hex/rgb/hsl en la fuente.
+  2. **Build propio en Node 22** ([`scripts/`](./scripts/)): passthrough OKLCH → `--zed-*` + `src/lib/design-tokens.ts`. **Sin** `style-dictionary` ni otras deps npm. Revisitar SD solo si aparece sync Figma/Tokens Studio o el volumen de transforms lo justifica.
   3. **Artefactos commiteados** (`src/design-system/generated/`, `src/lib/design-tokens.ts`) + `pnpm tokens:check` en `web-ci` / job Web. Política única: no generate-on-CI sin el check de drift.
   4. **Hex solo generado** (`themeColorHex`, `faviconHex`) para `theme-color` del viewport y el favicon (Satori no pinta OKLCH). Los hex huérfanos de `layout.tsx` / `icon.tsx` dejan de ser origen.
   5. **Contraste:** script `pnpm tokens:contrast` convierte OKLCH → sRGB lineal y aplica ratio WCAG 2.2 AA sobre pares semánticos light y dark. APCA informativo queda fuera (fase 4 / catálogo).

@@ -35,7 +35,7 @@ adr_id: "ADR-XXXX"
 
 ## Relacionados
 
-- [SPECS.md](../SPECS.md) <sección/invariante>
-- [ARCHITECTURE.md](../ARCHITECTURE.md) <sección>
+- [SPECS.md](../../SPECS.md) <sección/invariante>
+- [ARCHITECTURE.md](../../ARCHITECTURE.md) <sección>
 - ADR-XXXX (si sustituye o complementa)
 - Issue/PR #XXX
