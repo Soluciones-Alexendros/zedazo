@@ -42,11 +42,15 @@ echo "==> Ubuntu 26 smoke: $APPIMAGE ($SHA)"
 APPIMAGE="$APPIMAGE" bash scripts/desktop/smoke-xvfb.sh
 
 # Sin red: reejecuta el smoke con el espacio de red aislado (solo loopback).
+# Algunos hosts (Ubuntu 26 en CI) restringen user namespaces; en ese caso
+# se omite y la cobertura sin red queda en el job `desktop-no-network`.
 echo "==> smoke sin red (unshare -rn)"
-if command -v unshare >/dev/null 2>&1; then
+NET_ISOLATION="PASS"
+if command -v unshare >/dev/null 2>&1 && unshare -rn true >/dev/null 2>&1; then
   APPIMAGE="$APPIMAGE" unshare -rn bash scripts/desktop/smoke-xvfb.sh
 else
-  echo "warn: unshare no disponible; se omite la prueba sin red" >&2
+  NET_ISOLATION="SKIP (user namespaces no permitidos; ver desktop-no-network)"
+  echo "warn: unshare -rn no disponible en este host; se omite la prueba sin red" >&2
 fi
 
 OUT="dist/desktop/SMOKE_UBUNTU26_${SHORT}.md"
@@ -59,14 +63,15 @@ cat >"$OUT" <<EOF
 - Kernel: ${KERNEL}
 - AppImage: $(basename "$APPIMAGE")
 - SHA-256: ${SHA}
-- Resultado: PASS (autónomo + sin red)
+- Resultado: PASS (smoke autónomo)
+- Sin red: ${NET_ISOLATION}
 
 ## Comprobaciones
 - Arranque bajo Xvfb con HOME/XDG limpios.
 - \`GET /api/v1/health\` → 200.
 - \`GET /api/v1/version\` sin Bearer → 401.
 - \`GET /\` → HTML de la GUI (sin stub de desarrollo).
-- Repetición bajo \`unshare -rn\` (sin red saliente).
+- Repetición bajo \`unshare -rn\` (sin red saliente) cuando el host lo permite.
 EOF
 
 echo "OK acta: $OUT"
