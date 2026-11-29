@@ -31,7 +31,7 @@ supersedes: "v0.3.2"
 
 | Dimensión | Estado |
 |-----------|--------|
-| Versión publicada | Tag **v0.6.4**; workspace **0.6.4**; GUI ADR-0015 + remoto ADR-0016; escritorio AppImage ADR-0021 (prueba manual Ubuntu 26 pendiente) |
+| Versión publicada | Tag **v0.6.4**; workspace **0.6.4**; GUI ADR-0015 + remoto ADR-0016; escritorio AppImage ADR-0021 (smoke automatizado en `ubuntu-26.04`, job `desktop-smoke-ubuntu26`) |
 | Tests | core + I4–I6; parity O10; `auth_http` + matriz seguridad; retención/reinicio; fiabilidad (fallos disco, corrupción cola borrados, config inválida); corpus 10k (40k en release); redacción PII; `Cache-Control`; uploads fragmentados; web `pnpm test` + Playwright; CardDAV mocks CLI |
 | CI | `ubuntu-latest`; `make ci` + jobs Compose smoke / E2E API real; Renovate |
 | GUI/API | Same-origin Docker (Caddy); local + remoto single-user (O11) |
@@ -113,7 +113,7 @@ supersedes: "v0.3.2"
 ### v0.6.0 — Escritorio AppImage (ADR-0021) — L
 
 - Precondición: **[ADR-0021](./DECISIONS.md)** (aceptada 2026-10-25) — Tauri + API same-process; sin Node/Caddy/Electron/sidecar en el AppImage
-- [ ] AppImage Linux; prueba manual en **Ubuntu 26** (build CI en runner compatible, p. ej. `ubuntu-22.04`)
+- [x] AppImage Linux; smoke automatizado en **Ubuntu 26** (job `desktop-smoke-ubuntu26`; build en `ubuntu-22.04`)
 - [ ] GUI estática embebida + `zedazo-api` `serve` en el mismo proceso (`127.0.0.1:0`); token de sesión loopback
 - [ ] Flujo operador: `sample.vcf` sintético + invariante **I7** (no sobrescribir origen) vía GUI/escritorio
 - [ ] Config XDG; docs de uso escritorio; ejemplos/fixtures sintéticos alineados

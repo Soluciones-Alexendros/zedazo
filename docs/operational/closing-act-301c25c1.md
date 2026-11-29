@@ -54,15 +54,20 @@ canonical: false
 ## 5. Evidencia de CI
 
 - `make ci` local verde (Rust + web build; Playwright local requiere sudo y se ejecuta en CI).
-- `ci-gate` verde en GitHub Actions para `301c25c1` (32 jobs, 0 fallos).
+- `ci-gate` verde en GitHub Actions para `770a8a8e` (run `46259449992`; 30 jobs, 0 fallos).
 - `cargo test --workspace --all-features --exclude zedazo-desktop`: 32 suites verdes.
+- **Smoke Ubuntu 26**: job `desktop-smoke-ubuntu26` en `ubuntu-26.04` verde
+  (AppImage real del build de CI): `health` 200, `version` sin Bearer 401,
+  `GET /` HTML de la GUI. Aislamiento `unshare -rn` marcado SKIP por
+  user namespaces restringidos en el runner; la cobertura sin red se
+  mantiene en `desktop-no-network`.
 
 ## 6. Riesgos residuales y pendientes
 
 | Riesgo | Estado | Siguiente paso |
 |--------|--------|----------------|
 | Dominio `zedazo.alexendros.dev` (404 `DEPLOYMENT_NOT_FOUND`) | **Abierto** | Operador: DNS/Caddy/Vercel; verificar landing + TLS + descargas |
-| Smoke Ubuntu 26 en CI | Job añadido, **sin ejecución verde registrada aún** | Ejecutar `workflow_dispatch` y adjuntar acta |
+| Smoke Ubuntu 26 en CI | **Verde** (run `46259449992`); acta adjunta como artifact `smoke-ubuntu26` | Revalidar en el próximo release publicado |
 | Firma cosign | Configurada, **sin release de prueba** | Validar en el próximo tag |
 | `flock` entre procesos con fd separados | Limitación documentada | Test de concurrencia multihilo marcado `#[ignore]` |
 | `make ci` no incluye Compose/E2E-desktop/SCA | Documentado en AGENTS | `ci-gate` es la fuente de verdad |
