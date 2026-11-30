@@ -5,7 +5,7 @@
 
 ## Comando canónico (CI)
 
-Equivalente a [`.github/workflows/sbom-crates.yml`](../../../.github/workflows/sbom-crates.yml):
+Equivalente a [`.github/workflows/sbom-crates.yml`](../../../../.github/workflows/sbom-crates.yml):
 
 ```bash
 cargo cyclonedx --manifest-path crates/zedazo-cli/Cargo.toml --format json --override-filename sbom-crates

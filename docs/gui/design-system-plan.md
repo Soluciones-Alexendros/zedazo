@@ -38,7 +38,7 @@ Orden de carga en `layout.tsx`: `reset` → `tokens` → `themes` → `typograph
 - **CSS Modules** paralelos: `styles/shell.module.css`, `forms.module.css`, `tables.module.css`, `states.module.css`. Fases 2–3 cablean colores, z-index, overlay, spacing y patrones de pantalla a `--zed-*`. Breakpoints siguen como literales equivalentes (`56.25rem` / `60rem` = `--zed-bp-md/lg`; custom props no aplican en `@media`).
 - **Residuos aceptados:** anchos dinámicos (barra de stats, skeleton) siguen en inline porque son datos, no receta. APCA informativo en el catálogo; el gate de CI es WCAG 2.2 AA.
 
-Fase 1 cubre JSON DTCG, build Node, tipos TS y check de contraste. Fase 2 añadió el catálogo mínimo; fase 4 completa [`/documentacion/ds`](../../apps/web/src/app/documentacion/ds/page.tsx) (átomos de producto + tokens + estados de ejecución).
+Fase 1 cubre JSON DTCG, build Node, tipos TS y check de contraste. Fase 2 añadió el catálogo mínimo; fase 4 completa [`/documentacion/ds`](../../apps/web/src/app/documentacion/page.tsx) (átomos de producto + tokens + estados de ejecución).
 
 ### 1.3 Superficie de producto (rutas y bloques)
 
@@ -175,7 +175,7 @@ Preferencia: **`/documentacion/ds`** dentro de `apps/web` (misma app, mismo tema
 
 ### 4.5 Lo que no entra en este pipeline
 
-- `apps/landing/` era ficha estática fuera del pipeline (fase 1–4). Desde el contrato v1 ([`apps/web/tokens/CONTRACT.md`](../../apps/web/tokens/CONTRACT.md)) consume `tokens.css` generado: alias semánticos, mismos tonos `--zed-*`, sin paleta paralela.
+- `apps/landing/` era ficha estática fuera del pipeline (fase 1–4). Desde el contrato v1 ([`apps/web/tokens/CONTRACT.md`](../../apps/web/src/design-system)) consume `tokens.css` generado: alias semánticos, mismos tonos `--zed-*`, sin paleta paralela.
 - Estilos de `zedazo-api` (no hay UI).
 - Tokens de marca verbal (`docs/brand.md`): el wordmark no dicta la paleta; la paleta no cambia el wordmark.
 

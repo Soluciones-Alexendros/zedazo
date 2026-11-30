@@ -75,16 +75,9 @@ docs-validate: ## Valida documentación canónica (frontmatter, enlaces, stubs, 
 		fi; \
 		echo "✓ $$f"; \
 	done
-	@echo "→ Validando enlaces internos..."
-	@grep -r '\[.*\](\.?/.*\.md)' --include='*.md' . | grep -v '^Binary' | while read line; do \
-		file=$$(echo "$$line" | cut -d: -f1); \
-		link=$$(echo "$$line" | grep -o '](.*)' | sed 's/]//;s/(//;s/)//'); \
-		if [[ "$$link" == http* ]]; then continue; fi; \
-		target=$$(dirname "$$file")/$$link; \
-		if [[ ! -f "$$target" ]]; then \
-			echo "❌ Enlace roto en $$file: $$link"; exit 1; \
-		fi; \
-	done
+	@echo "→ Validando enlaces internos (autotest del validador)..."
+	@python3 scripts/check-docs.py --self-test
+	@python3 scripts/check-docs.py
 	@echo "✓ Enlaces internos OK"
 	@echo "→ Validando trazabilidad SPECS↔ROADMAP↔DECISIONS..."
 	@if ! grep -q "SPECS.md" ROADMAP.md || ! grep -q "DECISIONS.md" ROADMAP.md; then \

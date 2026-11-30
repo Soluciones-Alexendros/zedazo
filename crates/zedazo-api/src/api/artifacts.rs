@@ -1,11 +1,16 @@
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::extract::{Path, State};
 use axum::http::{header, StatusCode};
 use axum::response::Response;
+use futures_util::stream::unfold;
+use tokio::io::AsyncReadExt;
 
 use crate::app::AppState;
 use crate::dto::{parse_artifact_kind, JobStatus};
 use zedazo_core::application::process::ArtifactKind;
+
+/// Tamaño de bloque para descarga en streaming (64 KiB).
+const DOWNLOAD_CHUNK: usize = 64 * 1024;
 
 pub async fn download(
     State(state): State<AppState>,
@@ -33,11 +38,27 @@ pub async fn download(
     if !path.exists() {
         return Err(StatusCode::NOT_FOUND);
     }
-    let data = std::fs::read(&path).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let ctype = mime_guess::from_path(filename)
         .first_or_octet_stream()
         .essence_str()
         .to_string();
+
+    // S-03: descarga en streaming para no cargar el artefacto completo en memoria.
+    let file = tokio::fs::File::open(&path)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let stream = unfold(file, |mut f| async move {
+        let mut buf = vec![0u8; DOWNLOAD_CHUNK];
+        match f.read(&mut buf).await {
+            Ok(0) => None,
+            Ok(n) => {
+                buf.truncate(n);
+                Some((Ok::<Bytes, std::io::Error>(Bytes::from(buf)), f))
+            }
+            Err(e) => Some((Err(e), f)),
+        }
+    });
+
     Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, ctype)
@@ -45,6 +66,6 @@ pub async fn download(
             header::CONTENT_DISPOSITION,
             format!("attachment; filename=\"{filename}\""),
         )
-        .body(Body::from(data))
+        .body(Body::from_stream(stream))
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
