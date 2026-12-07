@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { JobManifest } from "@/lib/api";
-import { listJobs } from "@/lib/data-adapter";
+import { deleteJob, listJobs } from "@/lib/data-adapter";
 import { PageHeader } from "@/components/shell/page-header";
 import { JobStatus } from "@/components/jobs/job-status";
 import { JobRowActions } from "@/components/jobs/job-row-actions";
@@ -41,12 +41,53 @@ function EjecucionesList() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
 
+  const [deleteTarget, setDeleteTarget] = useState<JobManifest | null>(null);
+  const [deleteError, setDeleteError] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [notice, setNotice] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const deleteInFlight = useRef(false);
+
+  useEffect(() => {
+    if (!deleteTarget || !dialog.current || dialog.current.open) return;
+    dialog.current.showModal();
+    cancel.current?.focus();
+  }, [deleteTarget]);
+
+  function requestDelete(job: JobManifest) {
+    setNotice("");
+    setDeleteError(false);
+    setDeleteTarget(job);
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget || deleteInFlight.current) return;
+    deleteInFlight.current = true;
+    setDeleting(true);
+    setDeleteError(false);
+    try {
+      await deleteJob(deleteTarget.job_id);
+      setItems((current) => current.filter((job) => job.job_id !== deleteTarget.job_id));
+      dialog.current?.close();
+      setDeleteTarget(null);
+      search.current?.focus();
+      setNotice("Ejecución eliminada.");
+    } catch {
+      setDeleteError(true);
+    } finally {
+      deleteInFlight.current = false;
+      setDeleting(false);
+    }
+  }
+
   async function refresh() {
     setLoading(true);
+    setError(null);
     try {
       const d = await listJobs();
       setItems(d.items);
-      setError(null);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -102,6 +143,7 @@ function EjecucionesList() {
           Buscar
         </label>
         <input
+          ref={search}
           id="jobs-q"
           className="zed-input zed-input--filter"
           placeholder="Buscar por nombre o ID"
@@ -128,7 +170,7 @@ function EjecucionesList() {
 
       {loading ? <LoadingState label="Cargando ejecuciones…" /> : null}
 
-      {!loading && filtered.length === 0 ? (
+      {!loading && !error && filtered.length === 0 ? (
         <EmptyState
           title="Sin ejecuciones"
           description="Aún no hay ejecuciones que coincidan con los filtros."
@@ -140,7 +182,7 @@ function EjecucionesList() {
         />
       ) : null}
 
-      {!loading && filtered.length > 0 ? (
+      {!loading && !error && filtered.length > 0 ? (
         <>
           <div className={`${tableStyles.tableWrap} ${tableStyles.desktopOnly}`}>
             <table className={tableStyles.table}>
@@ -186,7 +228,7 @@ function EjecucionesList() {
                       {j.retention_hours != null ? `${j.retention_hours} h` : "—"}
                     </td>
                     <td>
-                      <JobRowActions job={j} onChanged={refresh} />
+                      <JobRowActions job={j} onChanged={refresh} onDelete={requestDelete} />
                     </td>
                   </tr>
                 ))}
@@ -206,12 +248,49 @@ function EjecucionesList() {
                   <span>Entrada: {j.summary?.input_contacts ?? "—"}</span>
                   <span>Conservados: {j.summary?.retained ?? "—"}</span>
                 </div>
-                <JobRowActions job={j} onChanged={refresh} primary />
+                <JobRowActions job={j} onChanged={refresh} onDelete={requestDelete} primary />
               </article>
             ))}
           </div>
         </>
       ) : null}
+
+      <dialog
+        ref={dialog}
+        className="ds-dialog vm-adoption"
+        aria-labelledby="job-delete-title"
+        aria-describedby="job-delete-description"
+        onCancel={(event) => {
+          if (deleteInFlight.current) event.preventDefault();
+          else setDeleteTarget(null);
+        }}
+      >
+        <h2 id="job-delete-title">Eliminar ejecución</h2>
+        <p id="job-delete-description">
+          Se eliminará {deleteTarget?.display_name || deleteTarget?.input.original_name || deleteTarget?.job_id}.
+          Esta acción no se puede deshacer.
+        </p>
+        {deleteError ? (
+          <p role="alert" className="ds-alert ds-alert--danger">No se pudo eliminar la ejecución.</p>
+        ) : null}
+        <form method="dialog" className="zed-row" onSubmit={() => setDeleteTarget(null)}>
+          <button ref={cancel} className="ds-button ds-button--secondary" type="submit" disabled={deleting}>
+            Cancelar
+          </button>
+          <button
+            className="ds-button ds-button--destructive"
+            type="button"
+            aria-disabled={deleting}
+            aria-busy={deleting}
+            onClick={() => void confirmDelete()}
+          >
+            Eliminar ejecución
+          </button>
+        </form>
+      </dialog>
+      <p role="status" className={notice ? "ds-toast vm-adoption" : "zed-sr-only"}>
+        {notice}
+      </p>
     </div>
   );
 }

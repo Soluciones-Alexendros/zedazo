@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { isCancellableStatus, type JobManifest } from "@/lib/api";
-import { cancelJob, deleteJob } from "@/lib/data-adapter";
+import { cancelJob } from "@/lib/data-adapter";
 import { Button, buttonClassName } from "@/components/ui/button";
 
 type Props = {
   job: JobManifest;
   onChanged: () => Promise<void>;
+  onDelete: (job: JobManifest) => void;
   primary?: boolean;
 };
 
-export function JobRowActions({ job, onChanged, primary = false }: Props) {
+export function JobRowActions({ job, onChanged, onDelete, primary = false }: Props) {
   return (
     <div className="zed-row">
       <Link
@@ -31,13 +32,7 @@ export function JobRowActions({ job, onChanged, primary = false }: Props) {
           Cancelar
         </Button>
       ) : null}
-      <Button
-        variant="danger"
-        onClick={async () => {
-          await deleteJob(job.job_id);
-          await onChanged();
-        }}
-      >
+      <Button variant="danger" onClick={() => onDelete(job)}>
         Eliminar
       </Button>
     </div>
