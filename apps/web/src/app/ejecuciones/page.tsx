@@ -73,7 +73,10 @@ function EjecucionesList() {
       dialog.current?.close();
       setDeleteTarget(null);
       search.current?.focus();
-      setNotice("Ejecución eliminada.");
+      // Deja que el navegador presente el destino del foco antes del aviso.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => setNotice("Ejecución eliminada."));
+      });
     } catch {
       setDeleteError(true);
     } finally {
@@ -288,7 +291,7 @@ function EjecucionesList() {
           </button>
         </form>
       </dialog>
-      <p role="status" className={notice ? "ds-toast vm-adoption" : "zed-sr-only"}>
+      <p role="status" aria-live="polite" aria-atomic="false" className={notice ? "ds-toast vm-adoption" : "zed-sr-only"}>
         {notice}
       </p>
     </div>
