@@ -16,7 +16,9 @@ trap cleanup EXIT
 
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/target}"
 cargo build -p zedazo-api --all-features
+# El navegador escribe a través del proxy de pruebas, en el puerto 3000.
 ZEDAZO_DATA_DIR="$DATA" ZEDAZO_BIND=127.0.0.1:8080 ZEDAZO_AUTH_MODE=disabled \
+  ZEDAZO_ALLOWED_HOSTS=127.0.0.1:3000 \
   "$CARGO_TARGET_DIR/debug/zedazo-api" &
 API_PID=$!
 

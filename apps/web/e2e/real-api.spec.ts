@@ -25,7 +25,7 @@ test.describe("API Rust real", () => {
     expect(body.status).toBe("ok");
   });
 
-  test("subir sample.vcf, completar job y leerlo desde el navegador", async ({
+  test("subir sample.vcf, completar la ejecución y eliminarla desde el navegador", async ({
     page,
     request,
   }) => {
@@ -80,5 +80,22 @@ test.describe("API Rust real", () => {
     expect(fromBrowser.jobStatus).toBe(200);
     expect(fromBrowser.job.job.status).toBe("completed");
     expect(fromBrowser.job.job.job_id).toBe(job_id);
+
+    await page.goto("/ejecuciones", { waitUntil: "domcontentloaded" });
+    const row = page.getByRole("row").filter({ hasText: "sample.vcf" });
+    await row.getByRole("button", { name: "Eliminar" }).click();
+    const dialog = page.getByRole("dialog", { name: "Eliminar ejecución" });
+    await expect(dialog.getByRole("button", { name: "Cancelar" })).toBeFocused();
+    const deleted = page.waitForResponse(
+      (res) => res.request().method() === "DELETE" && res.url().endsWith("/jobs/" + job_id),
+    );
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    expect((await deleted).status()).toBe(204);
+    await expect(row).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "Ejecución eliminada." })).toBeVisible();
+    const remaining = await request.get(`${apiBase}/api/v1/jobs`);
+    expect(remaining.status()).toBe(200);
+    expect((await remaining.json()).items.map((item: { job_id: string }) => item.job_id)).not.toContain(job_id);
   });
 });
