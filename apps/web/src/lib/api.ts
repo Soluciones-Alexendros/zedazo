@@ -230,7 +230,7 @@ export async function wipeAllData() {
 export async function deleteJob(jobId: string) {
   const res = await fetch(
     `${API_BASE}/api/v1/jobs/${jobId}`,
-    withAuth({ method: "DELETE" }),
+    withAuth({ method: "DELETE", signal: AbortSignal.timeout(10_000) }),
   );
   if (!res.ok && res.status !== 204) {
     throw new ApiError(res.status, await res.text());
