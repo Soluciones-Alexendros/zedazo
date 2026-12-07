@@ -49,6 +49,7 @@ function EjecucionesList() {
   const cancel = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const deleteInFlight = useRef(false);
+  const listRequest = useRef(0);
 
   useEffect(() => {
     if (!deleteTarget || !dialog.current || dialog.current.open) return;
@@ -73,6 +74,7 @@ function EjecucionesList() {
       dialog.current?.close();
       setDeleteTarget(null);
       search.current?.focus();
+      void refresh(false);
       // Deja que el navegador presente el destino del foco antes del aviso.
       requestAnimationFrame(() => {
         requestAnimationFrame(() => setNotice("Ejecución eliminada."));
@@ -85,16 +87,17 @@ function EjecucionesList() {
     }
   }
 
-  async function refresh() {
-    setLoading(true);
+  async function refresh(showLoading = true) {
+    const request = ++listRequest.current;
+    setLoading(showLoading);
     setError(null);
     try {
-      const d = await listJobs();
-      setItems(d.items);
-    } catch (e) {
-      setError(String(e));
+      const result = await listJobs();
+      if (request === listRequest.current) setItems(result.items);
+    } catch (error) {
+      if (request === listRequest.current) setError(String(error));
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
   }
 
