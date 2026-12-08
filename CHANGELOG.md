@@ -5,6 +5,18 @@ Todas las modificaciones notables de este proyecto se documentan en este archivo
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.0](https://github.com/Soluciones-Alexendros/zedazo/compare/v0.6.5...v0.7.0) (2026-12-07)
+
+
+### Features
+
+* **web:** adopta VisualManual en la eliminación de ejecuciones ([#141](https://github.com/Soluciones-Alexendros/zedazo/issues/141)) ([66ca49a](https://github.com/Soluciones-Alexendros/zedazo/commit/66ca49a5738d1461891d206dddba4aa392aaeeac))
+
+
+### Bug Fixes
+
+* **deps:** update dependency next to v15.5.29 [security] ([#136](https://github.com/Soluciones-Alexendros/zedazo/issues/136)) ([688eba1](https://github.com/Soluciones-Alexendros/zedazo/commit/688eba1ed0429c69834e633c410bb4429e0e9f7f))
+
 ## [0.6.5](https://github.com/Soluciones-Alexendros/zedazo/compare/v0.6.4...v0.6.5) (2026-11-18)
 
 
