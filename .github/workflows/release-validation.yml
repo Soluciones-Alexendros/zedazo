@@ -11,6 +11,10 @@
 # Valida lo que de verdad se va a publicar: assets requeridos, checksums, SBOM,
 # smoke del binario y paridad CLI↔API sobre el código del tag.
 #
+# El rigor depende del evento: al publicar (`release: published`/dispatch) se
+# exige binario + SBOM; en `push` de tag solo se valida lo que cargo-dist ya
+# subió al draft, porque AppImage y SBOMs los sube publish.yml al publicar.
+#
 # No publica nada: el draft lo crea release-please y los assets los sube
 # `release.yml` (job `host`). La validación pre-merge del PR de release la
 # cubre el `ci-gate` habitual (base=main).
@@ -72,6 +76,14 @@ jobs:
           echo "tag a validar: $TAG"
 
   # 1. Assets publicados: espera, presencia, checksums, SBOM y smoke del binario.
+  #
+  # Qué se espera y cuánto depende del evento:
+  # - `release: published` / `workflow_dispatch`: publish.yml ya subió AppImage,
+  #   SBOMs y manifiestos; se espera hasta 45 min y se exige binario + SBOM.
+  # - `push` de tag: release.yml está subiendo tarballs al draft y publish.yml
+  #   aún no ha corrido. Se sondea poco tiempo y lo que falta por diseño
+  #   (AppImage, SBOM) se marca pendiente en vez de bloquear; la validación
+  #   completa ocurre en `release: published`.
   assets:
     name: Assets y checksums
     needs: [resolve]
@@ -79,25 +91,60 @@ jobs:
     timeout-minutes: 50
     permissions:
       contents: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.resolve.outputs.tag }}
     steps:
-      - name: Esperar assets publicados (AppImage + SBOMs)
+      - name: Elegir espera y rigor según el evento
+        id: mode
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.resolve.outputs.tag }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          case "$EVENT" in
+            release|workflow_dispatch)
+              # Release ya publicada (o dispatch sobre ella): exigir todo.
+              attempts=90   # 90 × 30 s = 45 min
+              strict=true
+              ;;
+            push)
+              # Tag recién empujado: solo existe lo que suba release.yml.
+              attempts=6    # 6 × 30 s = 3 min
+              strict=false
+              ;;
+            *)
+              echo "error: evento no soportado: $EVENT" >&2
+              exit 1
+              ;;
+          esac
+          echo "attempts=$attempts" >> "$GITHUB_OUTPUT"
+          echo "strict=$strict" >> "$GITHUB_OUTPUT"
+          echo "evento=$EVENT: ${attempts}×30 s de espera, modo estricto=$strict"
+      - name: Esperar y descargar assets
+        env:
+          ATTEMPTS: ${{ steps.mode.outputs.attempts }}
+          STRICT: ${{ steps.mode.outputs.strict }}
         run: |
           set -euo pipefail
           mkdir -p artifacts
-          # El job `host` de release.yml sube los tarballs de cargo-dist (si compilan).
-          # publish.yml sube el AppImage y los SBOMs al publicar.
-          # Esperamos a que aparezcan AL MENOS los SBOMs y un binario.
-          for attempt in $(seq 1 90); do
+          # El job `host` de release.yml sube los tarballs de cargo-dist (si
+          # compilan); publish.yml sube AppImage + SBOMs al publicar.
+          # Estricto: binario y SBOM. Push: basta un binario; si no hay nada,
+          # se avisa y se deja pendiente (release.yml puede seguir subiendo).
+          for attempt in $(seq 1 "$ATTEMPTS"); do
             if gh release view "$TAG" >/dev/null 2>&1; then
               gh release download "$TAG" --dir artifacts --clobber 2>/dev/null || true
               count=$(find artifacts -type f | wc -l)
-              bins=$(find artifacts -name 'zedazo-*.tar.xz' -o -name 'zedazo-*.zip' -o -name '*.AppImage' | wc -l)
+              bins=$(find artifacts \( -name 'zedazo-*.tar.xz' -o -name 'zedazo-*.zip' -o -name '*.AppImage' \) | wc -l)
               sboms=$(find artifacts -name 'sbom*.json' | wc -l)
-              if [[ "$bins" -ge 1 && "$sboms" -ge 1 ]]; then
+              if [[ "$STRICT" == "true" ]]; then
+                if [[ "$bins" -ge 1 && "$sboms" -ge 1 ]]; then
+                  echo "OK: $count assets ($bins binario(s), $sboms SBOM(s)) en intento $attempt."
+                  ls -la artifacts
+                  exit 0
+                fi
+              elif [[ "$bins" -ge 1 ]]; then
                 echo "OK: $count assets ($bins binario(s), $sboms SBOM(s)) en intento $attempt."
                 ls -la artifacts
                 exit 0
@@ -108,25 +155,47 @@ jobs:
             fi
             sleep 30
           done
-          echo "error: timeout esperando binario+SBOM en '$TAG' (¿falló release.yml y publish.yml?)" >&2
-          exit 1
+          if [[ "$STRICT" == "true" ]]; then
+            echo "error: timeout esperando binario+SBOM en '$TAG' (¿falló release.yml y publish.yml?)" >&2
+            exit 1
+          fi
+          echo "::notice::Sin binarios en '$TAG' todavía (release.yml puede seguir subiéndolos); validación pendiente hasta publicar la release."
       - name: Checklist de assets
         shell: bash
+        env:
+          STRICT: ${{ steps.mode.outputs.strict }}
         run: |
           set -euo pipefail
           cd artifacts
           shopt -s nullglob
           bins=(zedazo-*.tar.xz zedazo-*.zip ./*.AppImage)
+          dist=(zedazo-*.tar.xz zedazo-*.zip)
           sboms=(sbom*.json)
-          if [[ ${#bins[@]} -eq 0 ]]; then
-            echo "error: la release no tiene ningún binario (ni tarball ni AppImage)" >&2
-            exit 1
+          appimages=(./*.AppImage)
+          if [[ "$STRICT" == "true" ]]; then
+            if [[ ${#bins[@]} -eq 0 ]]; then
+              echo "error: la release no tiene ningún binario (ni tarball ni AppImage)" >&2
+              exit 1
+            fi
+            if [[ ${#sboms[@]} -eq 0 ]]; then
+              echo "error: la release no tiene SBOM (sbom.json o sbom-*.json)" >&2
+              exit 1
+            fi
+            echo "OK: ${#bins[@]} binario(s) y ${#sboms[@]} SBOM(s)."
+          else
+            # Push de tag: AppImage y SBOMs los sube publish.yml al publicar.
+            if [[ ${#dist[@]} -gt 0 ]]; then
+              echo "OK: ${#dist[@]} artefacto(s) de cargo-dist presentes."
+            else
+              echo "::notice::cargo-dist aún no ha subido tarballs a '$TAG'; validación pendiente."
+            fi
+            if [[ ${#appimages[@]} -eq 0 ]]; then
+              echo "::notice::sin AppImage todavía (lo sube publish.yml al publicar)."
+            fi
+            if [[ ${#sboms[@]} -eq 0 ]]; then
+              echo "::warning::sin SBOM todavía (publish.yml lo sube al publicar)."
+            fi
           fi
-          if [[ ${#sboms[@]} -eq 0 ]]; then
-            echo "error: la release no tiene SBOM (sbom.json o sbom-*.json)" >&2
-            exit 1
-          fi
-          echo "OK: ${#bins[@]} binario(s) y ${#sboms[@]} SBOM(s)."
           # Los tarballs de cargo-dist están rotos desde v0.6.1 (ver
           # docs/release-validation.md): se avisa con la lista exacta, sin bloquear.
           dist_assets=(
@@ -140,7 +209,7 @@ jobs:
           for f in "${dist_assets[@]}"; do
             [[ -f "$f" ]] || missing_dist+=("$f")
           done
-          if [[ ${#missing_dist[@]} -gt 0 ]]; then
+          if [[ ${#missing_dist[@]} -gt 0 && ( "$STRICT" == "true" || ${#bins[@]} -gt 0 ) ]]; then
             echo "::warning::cargo-dist no aportó ${#missing_dist[@]} artefactos: ${missing_dist[*]}"
           fi
       - name: Verificar checksums
@@ -237,11 +306,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.resolve.outputs.tag }}
+          # publish.yml sube el AppImage al publicar la release. En `push` de
+          # tag aún no ha corrido: dos sondeos y aviso, sin esperar 5 min.
+          ATTEMPTS: ${{ github.event_name == 'push' && '2' || '15' }}
         run: |
           set -euo pipefail
           mkdir -p artifacts
-          # publish.yml sube el AppImage al publicar la release; se espera un rato.
-          for attempt in $(seq 1 15); do
+          for attempt in $(seq 1 "$ATTEMPTS"); do
             gh release download "$TAG" --dir artifacts --clobber --pattern '*.AppImage*' 2>/dev/null || true
             if ls artifacts/*.AppImage 1>/dev/null 2>&1; then
               echo "OK: AppImage presente (intento $attempt)"
