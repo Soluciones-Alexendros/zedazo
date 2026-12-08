@@ -77,22 +77,25 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
-      - name: Install dist
-        # we specify bash to get pipefail; it guards against the `curl` command
-        # failing. otherwise `sh` won't catch that `curl` returned non-0
+      - name: Install dist (SHA-256 verificado)
+        # bash + pipefail: un `curl` fallido no debe pasar desapercibido.
         shell: bash
         # PinnedDependenciesID (Scorecard): el instalador se descarga a disco y se
         # verifica por SHA-256 antes de ejecutarlo (antes: `curl ... | sh`).
         # Hash del asset inmutable v0.32.0 (58010 bytes, sha256.sum del release no
         # incluye el instalador). Subir el hash junto con la versión en dist-workspace.toml.
+        # Se mantiene inline a propósito: un script/composite compartido no compensa
+        # dos usos y añadiría otra ruta ejecutable en el repo.
         env:
           DIST_INSTALLER_SHA256: b657cf8c04a8b7bc28f39d220f7e6dd11bbd2bdb072c552262bd9ccf597261b5
         run: |
-          curl --proto '=https' --tlsv1.2 -LsSf \
+          set -euo pipefail
+          installer="$RUNNER_TEMP/cargo-dist-installer.sh"
+          curl --proto '=https' --tlsv1.2 -LsSf --retry 3 --retry-delay 2 \
             https://github.com/axodotdev/cargo-dist/releases/download/v0.32.0/cargo-dist-installer.sh \
-            -o "$RUNNER_TEMP/cargo-dist-installer.sh"
-          echo "${DIST_INSTALLER_SHA256}  $RUNNER_TEMP/cargo-dist-installer.sh" | sha256sum -c -
-          sh "$RUNNER_TEMP/cargo-dist-installer.sh"
+            -o "$installer"
+          printf '%s  %s\n' "$DIST_INSTALLER_SHA256" "$installer" | sha256sum -c -
+          sh "$installer"
       - name: Cache dist
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -156,7 +159,7 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
-      - name: Install Rust non-interactively if not already installed
+      - name: Install Rust non-interactively if not already installed (SHA-256 verificado)
         if: ${{ matrix.container }}
         # PinnedDependenciesID (Scorecard): instalador de rustup descargado a disco
         # y verificado por SHA-256 antes de ejecutarlo (antes: `curl ... | sh`).
@@ -165,12 +168,14 @@ jobs:
         env:
           RUSTUP_INSTALLER_SHA256: d890e2fef6fa991b19cde2e608199bc1dca4e37f41f884edf8849ff693048de6
         run: |
+          set -euo pipefail
           if ! command -v cargo > /dev/null 2>&1; then
-            curl --proto '=https' --tlsv1.2 -sSf \
-              https://sh.rustup.rs -o "$RUNNER_TEMP/rustup-init.sh"
-            echo "${RUSTUP_INSTALLER_SHA256}  $RUNNER_TEMP/rustup-init.sh" | sha256sum -c -
-            sh -s -- -y < "$RUNNER_TEMP/rustup-init.sh"
-            echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+            installer="$RUNNER_TEMP/rustup-init.sh"
+            curl --proto '=https' --tlsv1.2 -sSf --retry 3 --retry-delay 2 \
+              https://sh.rustup.rs -o "$installer"
+            printf '%s  %s\n' "$RUSTUP_INSTALLER_SHA256" "$installer" | sha256sum -c -
+            sh -s -- -y < "$installer"
+            printf '%s\n' "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           fi
       - name: Install dist
         env:
