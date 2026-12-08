@@ -5,6 +5,13 @@ Todas las modificaciones notables de este proyecto se documentan en este archivo
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.1](https://github.com/Soluciones-Alexendros/zedazo/compare/v0.7.0...v0.7.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **ci/release:** valida assets según evento para no colgar en push de tag ([#144](https://github.com/Soluciones-Alexendros/zedazo/issues/144)) ([99990d6](https://github.com/Soluciones-Alexendros/zedazo/commit/99990d606b2ccef459d0be6dccb0a9a5d1270fc5))
+
 ## [0.7.0](https://github.com/Soluciones-Alexendros/zedazo/compare/v0.6.5...v0.7.0) (2026-12-07)
 
 
